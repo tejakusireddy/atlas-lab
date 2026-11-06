@@ -12,6 +12,7 @@ from atlas_domain.hashing import content_hash
 from rdkit import Chem
 
 from atlas_science.features import ROLE_ORDER
+from atlas_science.molecule_overlap import molecule_overlap
 from atlas_science.records import Candidate
 from atlas_science.splits import create_split
 
@@ -49,7 +50,8 @@ def inventory(candidates: Sequence[Candidate]) -> dict[str, Any]:
     split = create_split(candidates, 42)
     group_by_id = {candidate.candidate_id: candidate.group_id for candidate in candidates}
     return {
-        "schema_version": "1.0",
+        "schema_version": "1.1",
+        "molecule_identity_overlap": molecule_overlap(candidates, split),
         "evaluation_status": "not_run",
         "candidate_count": len(candidates),
         "group_count": len({c.group_id for c in candidates}),

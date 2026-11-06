@@ -105,3 +105,34 @@ def test_evaluation_contract_preserves_reference_and_pairing() -> None:
         contract["sequential"]["engine_source_sha256"]
         == reference["scientific_code_sha256"]["packages/science/src/atlas_science/decisions.py"]
     )
+
+
+def test_overlap_reports_shared_identities_without_claiming_unseen_molecules() -> None:
+    from atlas_science.molecule_overlap import molecule_overlap
+    from atlas_science.splits import SplitManifest
+
+    pool = candidates()
+    split = SplitManifest(
+        seed=42,
+        train_ids=("c0",),
+        calibration_ids=("c1",),
+        campaign_ids=("c2",),
+        ood_test_ids=("c3",),
+    )
+    result = molecule_overlap(pool, split)
+    held = result["comparisons"]["ood_test"]
+    assert held["both_substrate_identities_seen_in_train_fraction"] == 1
+    assert held["all_present_roles_seen_in_train_count"] == 1
+    assert held["by_role"]["amine"]["seen_in_train_fraction_among_present"] == 1
+    assert held["by_role"]["additive"]["seen_in_train_fraction_among_present"] is None
+    assert held["by_role"]["additive"]["shared_unique_count"] == 0
+    assert result["pretraining_overlap"].startswith("unknown")
+    aryl = pool[3].molecules[0].model_copy(update={"canonical_smiles": "CCl"})
+    changed = pool[3].model_copy(update={"molecules": (aryl, *pool[3].molecules[1:])})
+    held = molecule_overlap([*pool[:3], changed], split)["comparisons"]["ood_test"]
+    assert held["by_role"]["aryl"]["seen_in_train_fraction_among_present"] == 0
+    assert held["by_role"]["amine"]["seen_in_train_fraction_among_present"] == 1
+    assert held["both_substrate_identities_seen_in_train_fraction"] == 0
+
+    with pytest.raises(ValueError, match="exactly once"):
+        molecule_overlap(pool, split.model_copy(update={"ood_test_ids": ("c0",)}))
